@@ -12,7 +12,7 @@ This project gives you:
 - LangChain retriever flow
 - Pinecone vector index
 - OpenAI embeddings + chat model (default)
-- Optional Bedrock chat model via `langchain-aws`
+- Optional Bedrock embeddings + chat models via `langchain-aws`
 
 ## 1) Setup
 
@@ -44,7 +44,7 @@ Default users (from `.env`):
 ## 3) How RAG works
 1. Admin uploads one or more PDFs.
 2. PDF text is chunked with `RecursiveCharacterTextSplitter`.
-3. Chunks are embedded with OpenAI embeddings.
+3. Chunks are embedded with OpenAI (default) or Bedrock embeddings based on `MODEL_PROVIDER`.
 4. Embeddings are upserted to Pinecone.
 5. User question retrieves relevant chunks from Pinecone.
 6. LangChain prompt composes answer using retrieved context + chat history.
@@ -68,7 +68,8 @@ docker run -p 8501:8501 --env-file .env rag-admin-user-chatbot
 ### Using Bedrock runtime (optional)
 If you later want Bedrock model inference:
 - Set `MODEL_PROVIDER=bedrock`
-- Set `AWS_REGION` and `BEDROCK_MODEL_ID`
+- Set `AWS_REGION`, `BEDROCK_MODEL_ID`, and (optionally) `BEDROCK_EMBEDDING_MODEL`
+- Set `PINECONE_INDEX_DIMENSION` to match your embedding model output size (defaults to `1024` in Bedrock mode).
 - Ensure IAM role has Bedrock invoke permissions.
 
 ## 5) Production checklist

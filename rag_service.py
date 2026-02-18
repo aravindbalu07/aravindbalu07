@@ -4,7 +4,7 @@ import os
 from uuid import uuid4
 
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_aws import ChatBedrockConverse
+from langchain_aws import BedrockEmbeddings, ChatBedrockConverse
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_pinecone import PineconeVectorStore
 from pinecone import Pinecone, ServerlessSpec
@@ -17,9 +17,12 @@ class RAGService:
         self.pinecone_index_name = os.getenv("PINECONE_INDEX_NAME", "rag-chatbot-index")
         self.pinecone_namespace = os.getenv("PINECONE_NAMESPACE", "default")
 
-        self.embeddings = OpenAIEmbeddings(
-            api_key=os.environ["OPENAI_API_KEY"],
-            model=os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-large"),
+        self.embeddings = self._get_embeddings()
+        self.embedding_dimension = int(
+            os.getenv(
+                "PINECONE_INDEX_DIMENSION",
+                "1024" if self.model_provider == "bedrock" else "3072",
+            )
         )
         self.vector_store = self._init_vector_store()
         self.text_splitter = RecursiveCharacterTextSplitter(
@@ -33,7 +36,7 @@ class RAGService:
         if self.pinecone_index_name not in indexes:
             pc.create_index(
                 name=self.pinecone_index_name,
-                dimension=3072,
+                dimension=self.embedding_dimension,
                 metric="cosine",
                 spec=ServerlessSpec(
                     cloud=os.getenv("PINECONE_CLOUD", "aws"),
@@ -87,6 +90,18 @@ class RAGService:
             ]
         )
         return response.content, sources
+
+    def _get_embeddings(self):
+        if self.model_provider == "bedrock":
+            return BedrockEmbeddings(
+                model_id=os.getenv("BEDROCK_EMBEDDING_MODEL", "amazon.titan-embed-text-v2:0"),
+                region_name=os.getenv("AWS_REGION", "us-east-1"),
+            )
+
+        return OpenAIEmbeddings(
+            api_key=os.environ["OPENAI_API_KEY"],
+            model=os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-large"),
+        )
 
     def _get_chat_model(self):
         if self.model_provider == "bedrock":
